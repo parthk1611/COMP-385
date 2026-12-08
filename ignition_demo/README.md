@@ -26,6 +26,46 @@ at `/architecture` in a new tab. The same self-contained page is committed at
 `docs/ignition_demo/architecture.html` and can be opened directly without
 starting the prediction server.
 
+## Run the seven-day outlook
+
+The outlook uses the same Atlas map, cell inspector and ranking. Start the
+included outlook service in a second terminal from the repository root. Use
+its own Python 3.13 environment to match the saved research model.
+
+```sh
+uv venv --python 3.13 .venv-outlook
+uv pip install --python .venv-outlook/bin/python -r ignition_demo/requirements-outlook.txt
+.venv-outlook/bin/python -m scripts.ignition_demo.outlook_service --workspace "/path/to/research-data"
+```
+
+On Windows, use `.venv-outlook/Scripts/python.exe` in the last two commands.
+Keep the normal Python 3.12 Atlas process running alongside it and open
+<http://127.0.0.1:8766/outlook>. The outlook service defaults to port 8772.
+If you change its port, pass the same number to the Atlas with
+`python -m scripts.ignition_demo.server --outlook-port PORT`.
+
+Set `--workspace` to the existing research workspace or transfer these inputs
+from the team’s trusted copy, preserving their paths and checksums.
+
+| Path under the workspace | Needed for |
+| --- | --- |
+| `data/processed/ontario_range_v1/{runtime_manifest.json,grid.parquet,seasonal_2026.npy}` | Seven-day seasonal baseline and map grid |
+| `data/processed/ontario_7day_v1/model.json` and the joblib file it names | Weather-adjusted research scores |
+| `data/raw/ontario/fbp/2024/*.tif` and `data/raw/ontario/mrdem_30m/*.tif` | Fuel and terrain coverage for spread |
+
+The service refreshes forecast weather while running. Forecasts and dated
+CWFIS fuel-moisture readings need internet access. When usable forecast
+inputs or a matching model are unavailable, the ignition view shows the
+seasonal baseline. To use saved weather receipts during a demo, pass
+`--saved-weather-only`. The data and model files remain outside Git.
+
+Choose a date and select **Run FBP spread**. The service attempts six-hour
+scenarios for the three highest-ranked cells. Select **View result** to open
+a successful run on the map, then use **Play** or the time slider. A rank with
+insufficient fuel, terrain or weather stays in the list with its reason.
+Today's scenarios start near the current time. Later ones start at noon
+Eastern time. The outlook and spread scenarios are research estimates.
+
 ## Setup on another Windows machine
 
 Use Python **3.12**. The packages below match the reconstructed model. An

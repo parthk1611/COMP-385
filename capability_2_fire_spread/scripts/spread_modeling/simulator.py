@@ -37,6 +37,19 @@ MOVES = [(-1, 0), (1, 0), (0, -1), (0, 1), (-1, -1), (-1, 1), (1, -1), (1, 1), (
 MAX_SLOPE = 0.7
 
 
+def move_clearance(dr: int, dc: int) -> tuple[tuple[int, int], ...]:
+    """Intermediate cells touched by a diagonal or knight move."""
+    sr, sc = int(np.sign(dr)), int(np.sign(dc))
+    if abs(dr) == 2:
+        return ((sr, 0), (sr, sc))
+    if abs(dc) == 2:
+        return ((0, sc), (sr, sc))
+    return ((dr, 0), (0, dc)) if dr and dc else ()
+
+
+MOVE_CLEARANCE = [move_clearance(dr, dc) for dr, dc in MOVES]
+
+
 @dataclass
 class Settings:
     """The simulator's adjustable settings."""
@@ -44,6 +57,7 @@ class Settings:
     ros_scale: float = 1.0  # multiplies every rate of spread
     flank_scale: float = 1.0  # further multiplies the flank and back rates: below 1 the fire is narrower than the FBP ellipse
     repair_burn_scar: bool = True  # replace the 2024 map's regrowth inside the perimeter with the fuel around it
+    integrate_hourly_travel: bool = False  # outlook runs carry movement across hourly weather changes
 
 
 @dataclass
@@ -191,6 +205,33 @@ def load_case(fire_id: str, settings: Settings | None = None, shared: dict | Non
     )  # fmt: skip
 
 
+def hourly_crossing(start, limit, offset, rates, move, source, target, clearance, half_distance, slope):
+    """Earliest arrival with piecewise-hourly weather, preserving progress through both fuels."""
+    minute = start
+    for fuel in (source, target):
+        remaining = half_distance
+        while remaining > 0 and minute < limit:
+            hour = int((minute + offset) // 60)
+            end = min(limit, (hour + 1) * 60 - offset)
+            table = rates(hour)
+            if table is None:
+                return math.inf
+            speed = table[fuel][move] * slope
+            if speed <= 0 or any(table[code][move] <= 0 for code in clearance):
+                minute = end
+                continue
+            capacity = speed * (end - minute)
+            if capacity >= remaining:
+                minute += remaining / speed
+                remaining = 0
+            else:
+                remaining -= capacity
+                minute = end
+        if remaining > 0:
+            return math.inf
+    return minute
+
+
 def simulate(
     case: FireCase, burning: np.ndarray, start_utc: pd.Timestamp, hours: float, settings: Settings | None = None, active: np.ndarray | None = None
 ) -> np.ndarray:
@@ -200,7 +241,7 @@ def simulate(
     again.  Fire spreads from the edge of that area, or only from the part of
     the edge inside `active` when it is given (the stretch of perimeter still
     alight).  Weather is taken hour by hour; a move between two cells uses the
-    hour in which it begins.
+    hour in which it begins unless hourly travel integration is enabled.
     """
     settings = settings or Settings()
     rows, columns = case.shape
@@ -215,7 +256,7 @@ def simulate(
     grid_bearings = [math.degrees(math.atan2(dc, -dr)) % 360 for dr, dc in MOVES]
 
     weather_times = case.weather.time_utc.values
-    first_hour = int(np.searchsorted(weather_times, np.datetime64(start_utc.floor("h")), side="left"))
+    first_hour = int(np.searchsorted(weather_times, start_utc.floor("h").to_datetime64(), side="left"))
     minute_offset = (start_utc - start_utc.floor("h")).total_seconds() / 60.0
     # The day's fine fuel moisture code holds all day, so only wind changes hour to hour.
     moisture_column = "ffmc_daily" if "ffmc_daily" in case.weather else "ffmc"
@@ -237,6 +278,9 @@ def simulate(
                     table.append([settings.ros_scale * directional_rate(head, back, flank, bearing - head_grid_bearing) for bearing in grid_bearings])
                 rate_cache[hour] = table
         return rate_cache[hour]
+
+    def forecast_rates(hour: int) -> list[list[float]] | None:
+        return rates_for(first_hour + hour)
 
     limit = hours * 60.0
     arrival = [math.inf] * (rows * columns)
@@ -267,13 +311,20 @@ def simulate(
             target_fuel = fuel_flat[neighbour]
             if target_fuel < 0:
                 continue
-            rate_here, rate_there = source_rates[move], table[target_fuel][move]
-            if rate_here <= 0 or rate_there <= 0:
-                continue
             rise = (elevation_flat[neighbour] - elevation_flat[cell]) / distances[move]
             uphill = math.exp(3.533 * min(rise, MAX_SLOPE) ** 1.2) if rise > 0 else 1.0
-            # half the move in each cell's fuel
-            arrive = time_now + distances[move] / 2.0 * (1.0 / rate_here + 1.0 / rate_there) / uphill
+            half_distance = distances[move] / 2.0
+            if settings.integrate_hourly_travel:
+                clearance = [fuel_flat[(row + rr) * columns + column + cc] for rr, cc in MOVE_CLEARANCE[move]]
+                if any(code < 0 for code in clearance):
+                    continue
+                arrive = hourly_crossing(time_now, limit, minute_offset, forecast_rates, move,
+                                         source_fuel, target_fuel, clearance, half_distance, uphill)
+            else:
+                rate_here, rate_there = source_rates[move], table[target_fuel][move]
+                if rate_here <= 0 or rate_there <= 0:
+                    continue
+                arrive = time_now + half_distance * (1.0 / rate_here + 1.0 / rate_there) / uphill
             if arrive < arrival[neighbour] and arrive <= limit:
                 arrival[neighbour] = arrive
                 heapq.heappush(heap, (arrive, neighbour))

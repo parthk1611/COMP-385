@@ -5,6 +5,8 @@ scikit-learn==1.7.2
 joblib==1.5.2
 threadpoolctl==3.6.0
 psutil==7.1.0
+pyproj==3.8.0
+rasterio==1.5.2
 shapely==2.2.0
 tzdata==2026.6
 # Needed by the original modelling regression suite and report tools.
