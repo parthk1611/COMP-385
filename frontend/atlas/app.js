@@ -24,6 +24,10 @@ function node(tag, content, className) {
 }
 async function api(path, signal) {
   const response = await fetch(path, {signal});
+  if (response.status === 401) {
+    location.replace('/login?' + new URLSearchParams({next: location.pathname}));
+    throw new Error('Your Atlas session expired.');
+  }
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || result.message || 'The request could not be completed.');
   return result;

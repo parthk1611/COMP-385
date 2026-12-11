@@ -14,8 +14,10 @@ import threading
 import webbrowser
 from functools import lru_cache
 from http.client import HTTPConnection, HTTPException
+from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlsplit
+from pathlib import Path
+from urllib.parse import parse_qs, urlencode, urlsplit
 
 import joblib
 import numpy as np
@@ -28,7 +30,12 @@ from scripts.ignition_modeling.contract import CACHE_VERSION, FEATURE_NAMES, RET
 from scripts.ignition_modeling.data import load_cache
 from scripts.ignition_modeling.run import predict_bundle
 from scripts.ignition_modeling.weather import sha256
+from .auth import (
+    ANALYST_PATHS, ANALYST_ROLE, DASHBOARD_PATHS, OUTLOOK_VIEWER_ROLE, TECHNICAL_ADMINISTRATOR_ROLE,
+    UNASSIGNED_ROLE, AuthError, AuthStore, landing_path, safe_next,
+)
 from .common import CACHE, OUTPUT, WEB, alert_policy, checked_probabilities, confusion, nullable, read_json, validate_date
+from .outlook_view import validate_viewer_date, validate_viewer_grid_id, viewer_dates, viewer_day, viewer_spread
 
 
 SPREAD_ROOT = ROOT / "capability_2_fire_spread"
@@ -36,12 +43,42 @@ SPREAD_TIMEOUT_S = 600
 STATIC_FILES = {
     "/": (WEB / "index.html", "text/html"),
     "/outlook": (WEB / "index.html", "text/html"),
+    "/outlook-view": (WEB / "outlook-view.html", "text/html"),
+    "/outlook-view.js": (WEB / "outlook-view.js", "text/javascript"),
+    "/outlook-view.css": (WEB / "outlook-view.css", "text/css"),
     "/satellite-replay": (WEB / "satellite-replay.html", "text/html"),
     "/app.js": (WEB / "app.js", "text/javascript"),
     "/spread-playback.mjs": (WEB / "spread-playback.mjs", "text/javascript"),
     "/style.css": (WEB / "style.css", "text/css"),
+    "/login": (WEB / "login.html", "text/html"),
+    "/login.js": (WEB / "login.js", "text/javascript"),
+    "/auth-controls.js": (WEB / "auth-controls.js", "text/javascript"),
+    "/access-pending": (WEB / "access-pending.html", "text/html"),
+    "/manage-users": (WEB / "manage-users.html", "text/html"),
+    "/manage-users.js": (WEB / "manage-users.js", "text/javascript"),
+    "/manage-users.css": (WEB / "manage-users.css", "text/css"),
     "/architecture": (ROOT / "docs/ignition_demo/architecture.html", "text/html"),
 }
+AUTH_PUBLIC_FILES = frozenset({"/login", "/login.js", "/style.css", "/favicon.ico"})
+ADMIN_USERS = "/api/admin/users"
+ADMIN_ROLE = "/api/admin/users/role"
+ADMIN_ROUTES = frozenset({"/manage-users", "/manage-users.js", "/manage-users.css", ADMIN_USERS, ADMIN_ROLE})
+VIEWER_DATES = "/api/outlook-view/dates"
+VIEWER_DAY = "/api/outlook-view/day"
+VIEWER_SPREAD = "/api/outlook-view/spread"
+VIEWER_ROUTES = frozenset({"/outlook-view", "/outlook-view.js", "/outlook-view.css", VIEWER_DATES, VIEWER_DAY})
+OUTLOOK_APIS = frozenset({"/api/ignition-outlook", "/api/ignition-cells", "/api/atlas-spread"})
+REPLAY_APIS = frozenset({"/api/predictions", "/api/cell", "/api/download", "/api/spread"})
+ANALYST_ROUTES = ANALYST_PATHS | OUTLOOK_APIS | REPLAY_APIS | frozenset({
+    "/app.js", "/spread-playback.mjs", "/api/metadata", "/api/grid",
+})
+ROLE_GET_ROUTES = {
+    ANALYST_ROLE: ANALYST_ROUTES,
+    OUTLOOK_VIEWER_ROLE: VIEWER_ROUTES,
+    TECHNICAL_ADMINISTRATOR_ROLE: ADMIN_ROUTES,
+    UNASSIGNED_ROLE: frozenset({"/access-pending"}),
+}
+SESSION_COOKIE = "atlas_session"
 
 
 class SpreadUnavailable(RuntimeError):
@@ -84,7 +121,6 @@ def run_spread_bridge(longitude, latitude, day, hour, hours):
 
 class DemoStore:
     def __init__(self, output=OUTPUT, cache=CACHE, grid_path=None):
-        from pathlib import Path
         output, cache = Path(output), Path(cache)
         self.output = output
         required = [output / name for name in ("selected_system.joblib", "model_metadata.json", "verification.json")]
@@ -243,9 +279,12 @@ class DemoStore:
         return stream.getvalue().encode("utf-8")
 
 
-def make_handler(store, outlook_port=8772):
+def make_handler(store, outlook_port=8772, auth=None):
+    allowed_host = urlsplit(auth.origin).netloc.casefold() if auth else None
+    secure_cookies = auth is not None and urlsplit(auth.origin).scheme == "https"
+
     class Handler(BaseHTTPRequestHandler):
-        def reply(self, status, body, content_type="application/json; charset=utf-8", download=None):
+        def reply(self, status, body, content_type="application/json; charset=utf-8", download=None, headers=()):
             if not isinstance(body, bytes):
                 body = json.dumps(body, allow_nan=False, separators=(",", ":")).encode("utf-8")
             self.send_response(status)
@@ -253,16 +292,172 @@ def make_handler(store, outlook_port=8772):
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
+            if auth is not None:
+                self.send_header("Referrer-Policy", "no-referrer")
+                self.send_header("X-Frame-Options", "DENY")
             if download:
                 self.send_header("Content-Disposition", f'attachment; filename="{download}"')
+            for name, value in headers:
+                self.send_header(name, value)
             self.end_headers()
             self.wfile.write(body)
 
-        def reply_outlook(self, request):
-            path = request.path
-            if request.query:
-                path += "?" + request.query
-            timeout = 75 if request.path == "/api/atlas-spread" else 8
+        def redirect(self, destination):
+            self.reply(303, b"", "text/plain; charset=utf-8", headers=(("Location", destination),))
+
+        def auth_cookie(self, name):
+            jar = SimpleCookie()
+            try:
+                jar.load(self.headers.get("Cookie", ""))
+            except CookieError:
+                return None
+            return jar[name].value if name in jar else None
+
+        def set_auth_cookie(self, name, value, age):
+            attributes = f"{name}={value}; Path=/; Max-Age={age}; HttpOnly; SameSite=Lax"
+            if secure_cookies:
+                attributes += "; Secure"
+            return "Set-Cookie", attributes
+
+        def check_auth_host(self):
+            if auth is None:
+                return True
+            if [host.casefold() for host in self.headers.get_all("Host", [])] == [allowed_host]:
+                return True
+            self.reply(400, {"error": "Use the configured Atlas address."})
+            return False
+
+        def auth_get(self, path):
+            if path == "/api/auth/status":
+                role = auth.role_for_session(self.auth_cookie(SESSION_COOKIE)) if auth else None
+                self.reply(200, {
+                    "enabled": auth is not None,
+                    "authenticated": role is not None,
+                    "role": role,
+                })
+                return True
+            if path == "/community":
+                self.redirect("/")
+                return True
+            if auth is None:
+                if path == "/login":
+                    self.redirect("/")
+                    return True
+                if path == "/access-pending" or path in ADMIN_ROUTES or path in VIEWER_ROUTES:
+                    self.reply(404, {"error": "Route not found"})
+                    return True
+                return False
+            if path in AUTH_PUBLIC_FILES:
+                return False
+            role = auth.role_for_session(self.auth_cookie(SESSION_COOKIE))
+            if role is not None:
+                if path == "/auth-controls.js" or path in ROLE_GET_ROUTES.get(role, ()):
+                    return False
+                if path in ADMIN_ROUTES:
+                    self.reply(403, {"error": "Only Technical Administrators can manage users."})
+                elif path in DASHBOARD_PATHS:
+                    self.redirect(landing_path(role, self.path))
+                elif path in ANALYST_ROUTES:
+                    self.reply(403, {"error": "Analyst access is required."})
+                elif path in VIEWER_ROUTES:
+                    self.reply(403, {"error": "Outlook Viewer access is required."})
+                else:
+                    self.reply(404, {"error": "Route not found"})
+                return True
+            if path in DASHBOARD_PATHS:
+                self.redirect("/login?" + urlencode({"next": safe_next(self.path)}))
+            elif path in STATIC_FILES or path.startswith("/api/"):
+                self.reply(401, {"error": "Sign in to use the Atlas."})
+            else:
+                self.reply(404, {"error": "Route not found"})
+            return True
+
+        def auth_json(self):
+            if self.headers.get("Transfer-Encoding") or self.headers.get_content_type() != "application/json":
+                raise AuthError(415, "Send a JSON request.")
+            try:
+                lengths = self.headers.get_all("Content-Length", [])
+                size = int(lengths[0]) if len(lengths) == 1 else 0
+            except ValueError:
+                size = 0
+            if not 0 < size <= 4096:
+                raise AuthError(400, "Invalid request size.")
+            self.connection.settimeout(10)
+            try:
+                data = json.loads(self.rfile.read(size))
+            except (ValueError, UnicodeError, TimeoutError, RecursionError):
+                raise AuthError(400, "Invalid request.") from None
+            if not isinstance(data, dict):
+                raise AuthError(400, "Invalid request.")
+            return data
+
+        def do_POST(self):
+            if not self.check_auth_host():
+                return
+            action = {
+                "/api/auth/login": "login",
+                "/api/auth/register": "register",
+                "/api/auth/logout": "logout",
+                ADMIN_ROLE: "role",
+                VIEWER_SPREAD: "outlook_spread",
+            }.get(self.path)
+            if auth is None or action is None:
+                self.reply(404, {"error": "Route not found"})
+                return
+            if self.headers.get_all("Origin", []) != [auth.origin]:
+                self.reply(403, {"error": "Open the Atlas at its configured sign-in address."})
+                return
+            try:
+                if action in ("login", "register"):
+                    auth.limit_attempt(self.client_address[0], action)
+                data = self.auth_json()
+                old_session = self.auth_cookie(SESSION_COOKIE)
+                if action == "outlook_spread":
+                    role = auth.role_for_session(old_session)
+                    if role is None:
+                        raise AuthError(401, "Sign in to simulate spread.")
+                    if role != OUTLOOK_VIEWER_ROLE:
+                        raise AuthError(403, "Outlook Viewer access is required.")
+                    try:
+                        if set(data) != {"date", "gridId"}:
+                            raise ValueError("Choose one outlook date and area.")
+                        day = validate_viewer_date(data["date"])
+                        grid_id = validate_viewer_grid_id(data["gridId"])
+                    except ValueError as error:
+                        raise AuthError(400, str(error)) from error
+                    query = urlencode({"date": day, "grid_id": grid_id})
+                    self.reply_outlook(
+                        "/api/atlas-spread?" + query,
+                        transform=lambda payload: viewer_spread(payload, day, grid_id),
+                    )
+                    return
+                if action == "role":
+                    email, role = data.get("email"), data.get("role")
+                    changed = auth.assign_role_as_admin(old_session, email, role)
+                    self.reply(200, {"email": email, "role": role, "changed": changed})
+                    return
+                if action == "logout":
+                    auth.revoke_session(old_session)
+                    self.reply(200, {"authenticated": False}, headers=(self.set_auth_cookie(SESSION_COOKIE, "", 0),))
+                    return
+                authenticate = auth.register if action == "register" else auth.login
+                user = authenticate(data.get("email"), data.get("password"))
+                role = auth.role_for_user(user)
+                destination = landing_path(role, data.get("next"))
+                auth.revoke_session(old_session)
+                session = self.set_auth_cookie(SESSION_COOKIE, auth.new_session(user), auth.session_ttl)
+                self.reply(201 if action == "register" else 200,
+                           {"authenticated": True, "destination": destination}, headers=(session,))
+            except AuthError as error:
+                self.reply(error.status, {"error": error.message})
+            except (BrokenPipeError, ConnectionResetError):
+                pass
+            except Exception as error:
+                logging.error("Atlas authentication request failed (%s)", type(error).__name__)
+                self.reply(500, {"error": "The account service is unavailable."})
+
+        def reply_outlook(self, path, transform=None):
+            timeout = 75 if path.split("?", 1)[0] == "/api/atlas-spread" else 8
             connection = HTTPConnection("127.0.0.1", outlook_port, timeout=timeout)
             try:
                 if outlook_port == self.server.server_port:
@@ -286,20 +481,51 @@ def make_handler(store, outlook_port=8772):
                 return
             finally:
                 connection.close()
+            if transform is not None:
+                if status != 200:
+                    self.reply(status, {"error": "The outlook service could not load this date or area."})
+                    return
+                try:
+                    projected = transform(json.loads(body))
+                except (ValueError, TypeError, KeyError):
+                    self.reply(502, {"error": "The outlook service returned incomplete data."})
+                    return
+                self.reply(200, projected)
+                return
             download = "ontario_estimates.csv" if kind == "text/csv" else None
             self.reply(status, body, kind + "; charset=utf-8", download)
 
         def do_GET(self):
-            request = urlsplit(self.path)
-            params = parse_qs(request.query, keep_blank_values=True)
             try:
-                if request.path == "/api/metadata":
+                if not self.check_auth_host():
+                    return
+                request = urlsplit(self.path)
+                params = parse_qs(request.query, keep_blank_values=True)
+                if self.auth_get(request.path):
+                    return
+                if request.path == ADMIN_USERS:
+                    if params:
+                        raise ValueError("The user list does not take filters.")
+                    self.reply(200, auth.list_users(self.auth_cookie(SESSION_COOKIE)))
+                elif request.path == VIEWER_DATES:
+                    if params:
+                        raise ValueError("The outlook date list does not take filters.")
+                    self.reply_outlook("/api/ignition-outlook", transform=viewer_dates)
+                elif request.path == VIEWER_DAY:
+                    if set(params) != {"date"} or len(params["date"]) != 1:
+                        raise ValueError("Choose one outlook date.")
+                    day = validate_viewer_date(params["date"][0])
+                    query = urlencode({"view": "day", "date": day})
+                    self.reply_outlook("/api/ignition-cells?" + query,
+                                       transform=lambda payload: viewer_day(payload, day))
+                elif request.path == "/api/metadata":
                     self.reply(200, store.metadata)
                 elif request.path == "/api/grid":
                     self.reply(200, store.map_grid())
-                elif request.path in ("/api/ignition-outlook", "/api/ignition-cells", "/api/atlas-spread"):
-                    self.reply_outlook(request)
-                elif request.path in ("/api/predictions", "/api/cell", "/api/download", "/api/spread"):
+                elif request.path in OUTLOOK_APIS:
+                    path = request.path + ("?" + request.query if request.query else "")
+                    self.reply_outlook(path)
+                elif request.path in REPLAY_APIS:
                     if len(params.get("date", [])) != 1:
                         raise ValueError("Supply exactly one date")
                     day = validate_date(params["date"][0])
@@ -323,6 +549,8 @@ def make_handler(store, outlook_port=8772):
                     self.reply(204, b"", "image/x-icon")
                 else:
                     self.reply(404, {"error": "Route not found"})
+            except AuthError as error:
+                self.reply(error.status, {"error": error.message})
             except ValueError as error:
                 self.reply(400, {"error": str(error)})
             except KeyError as error:
@@ -339,6 +567,12 @@ def make_handler(store, outlook_port=8772):
 
         def log_message(self, format, *args):
             logging.info(format, *args)
+
+        def log_request(self, code="-", size="-"):
+            if auth is None:
+                super().log_request(code, size)
+            else:
+                logging.info("%s %s %s", self.command, self.path.split("?", 1)[0], code)
     return Handler
 
 
@@ -346,16 +580,33 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8766)
     parser.add_argument("--outlook-port", type=int, default=8772, help="Port of the local outlook service")
+    parser.add_argument("--auth-db", type=Path, help="Enable sign-in using a private SQLite database")
+    parser.add_argument("--auth-origin", help="Browser origin, for example http://127.0.0.1:8766")
+    parser.add_argument("--set-role", nargs=2, metavar=("EMAIL", "ROLE"),
+                        help="Assign analyst, outlook_viewer, technical_administrator or unassigned")
     parser.add_argument("--open", action="store_true", help="Open the demo in your browser")
     args = parser.parse_args()
     if not 1 <= args.outlook_port <= 65535:
         parser.error("--outlook-port must be between 1 and 65535")
+    if args.auth_origin and not args.auth_db:
+        parser.error("--auth-origin requires --auth-db")
+    if args.set_role and not args.auth_db:
+        parser.error("--set-role requires --auth-db")
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     try:
+        url = f"http://127.0.0.1:{args.port}"
+        auth = None
+        if args.auth_db:
+            auth = AuthStore(args.auth_db, args.auth_origin or url)
+        if args.set_role:
+            changed = auth.assign_role(*args.set_role)
+            print(f"Role {'assigned' if changed else 'already assigned'}: {args.set_role[1]}.")
+            return
         with threadpool_limits(limits=2):
             store = DemoStore()
-            server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(store, args.outlook_port))
-            url = f"http://127.0.0.1:{args.port}"
+            server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(store, args.outlook_port, auth))
+            if auth is not None:
+                url = auth.origin + "/login"
             print(f"Ignition demo ready: {url}\nPress Ctrl+C to stop.", flush=True)
             if args.open:
                 webbrowser.open(url)
@@ -367,6 +618,8 @@ def main():
                 server.server_close()
     except (FileNotFoundError, ValueError, OSError) as error:
         parser.exit(1, f"Cannot start ignition demo: {error}\n")
+    except AuthError as error:
+        parser.exit(1, error.message + "\n")
 
 
 if __name__ == "__main__":

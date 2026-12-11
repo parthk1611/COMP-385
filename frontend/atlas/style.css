@@ -12,3 +12,117 @@
 .spread-runs li{flex:1 1 190px;display:grid;gap:6px;padding:12px;border:1px solid var(--line);border-radius:7px}
 .spread-runs button{justify-self:start}
 .spread-runs button[aria-pressed="true"]{outline:2px solid currentColor;outline-offset:-2px}
+
+.auth-page {
+  min-height: 100vh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+}
+.auth-main {
+  width: 100%;
+  display: grid;
+  align-items: center;
+  justify-items: center;
+  padding-block: clamp(32px, 7vh, 72px);
+}
+.auth-card {
+  width: min(100%, 455px);
+  padding: clamp(24px, 5vw, 36px);
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 12px 30px #172e2a0a;
+}
+.auth-card h1 {
+  font-size: clamp(30px, 5vw, 36px);
+  letter-spacing: -1.1px;
+  margin-bottom: 10px;
+}
+.auth-intro {
+  color: var(--muted);
+  margin: 0 0 24px;
+}
+.auth-modes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3px;
+  padding: 4px;
+  margin-bottom: 24px;
+  border-radius: 8px;
+  background: #edf2e9;
+}
+.auth-modes button {
+  background: transparent;
+  border-color: transparent;
+  font-size: 14px;
+  font-weight: 600;
+}
+.auth-modes button[aria-pressed="true"] {
+  color: var(--green);
+  background: #fff;
+  border-color: var(--line);
+}
+#auth-form {
+  display: grid;
+  gap: 8px;
+}
+#auth-form label {
+  font-size: 13px;
+  font-weight: 600;
+}
+#auth-form input {
+  width: 100%;
+  min-height: 44px;
+  padding: 9px 12px;
+  color: var(--ink);
+  background: #fff;
+  border: 1px solid #acbfb1;
+  border-radius: 7px;
+  margin-bottom: 8px;
+}
+#auth-form .auth-submit {
+  min-height: 44px;
+  margin-top: 4px;
+  color: #fff;
+  background: var(--green);
+  border-color: var(--green);
+  font-weight: 600;
+}
+#auth-form .auth-submit:hover:not(:disabled) {
+  background: #1c4939;
+}
+.auth-error {
+  margin: 0;
+  padding: 9px 12px;
+  border: 1px solid #d99d7d;
+  border-radius: 7px;
+  background: #fff0e8;
+  color: #742e17;
+  font-size: 13px;
+}
+.auth-status, .account-message {
+  color: var(--muted);
+  font-size: 13px;
+}
+.auth-status {
+  margin: 16px 0 0;
+}
+.auth-page footer {
+  width: 100%;
+}
+.account-role {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.account-sign-out {
+  border-color: #b8ccbf;
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.account-sign-out:hover {
+  border-color: var(--green);
+}

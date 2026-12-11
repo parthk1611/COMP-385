@@ -5,14 +5,14 @@ matters for the spread simulator. They are drawn from the fire list (752
 fires) and the master table (6,249 satellite observations of 631 of those
 fires).
 
-To redraw them:
+To redraw them from the repository root:
 
 ```sh
-python scripts/eda_fire_spread.py
+python -m eda.spread.eda_fire_spread
 ```
 
-The figures are written to `docs/eda/`, and every number quoted below is in
-`docs/eda/eda_numbers.json`.
+The figures are written to `eda/spread/reports/`, and every number quoted below is in
+`eda/spread/reports/eda_numbers.json`.
 
 ## Main findings
 

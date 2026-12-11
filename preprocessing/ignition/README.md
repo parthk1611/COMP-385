@@ -1,6 +1,10 @@
 # Ignition preprocessing
 
-`scripts/ignition_modeling/preprocessing.py` uses the frozen, ordered 36-feature
+The current pipeline uses the 39 predictors in the
+[feature manifest](../../data/metadata/ignition_feature_selection_v1.json).
+The notes below describe the earlier 36-feature experiments.
+
+`preprocessing/ignition/preprocessing.py` used the frozen, ordered 36-feature
 manifest. Keys, dates, source metadata and labels are excluded before this stage.
 Numeric arrays must have 36 columns in manifest order; DataFrames additionally
 require those exact column names and order. Inputs must be numeric and may contain

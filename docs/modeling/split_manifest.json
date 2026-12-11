@@ -197,7 +197,7 @@
     "selection_access": "No use for feature/preprocessing/model/weighting/calibration/threshold selection. Evaluate only after the complete development protocol is frozen."
   },
   "provenance": {
-    "aggregate_file": "docs/eda/daily_summary.csv",
+    "aggregate_file": "eda/ignition/reports/daily_summary.csv",
     "aggregate_sha256": "13c47c30359b97f9580d849ae4e680b9dffcdfdcb4487d22fcf8571eb85f60f3",
     "aggregate_scope": "Initial exact counts from the cached full-panel EDA were reconciled against the fresh original-panel full scan and corrected-cache audit. Split dates, row counts, positive counts, negatives, and prevalence remain unchanged.",
     "source_panel_sha256": "8791c96e460e6294791bbbf1ad0d6aad68e31a98be28dbcc6060463f94ccfc9d",

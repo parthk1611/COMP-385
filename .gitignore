@@ -17,9 +17,9 @@ data/processed/*daily_ignition_features*_audit.json
 data/processed/*daily_ignition_features*.csv
 
 # EDA samples can be regenerated; commit reports, figures and aggregate tables.
-docs/eda/*sample*.csv.gz
-docs/eda/positive_cell_days.csv.gz
-docs/eda/.ipynb_checkpoints/
+eda/ignition/reports/*sample*.csv.gz
+eda/ignition/reports/positive_cell_days.csv.gz
+eda/ignition/reports/.ipynb_checkpoints/
 
 # Temporary and resumable elevation API response material.
 data/raw/cdem/*.json

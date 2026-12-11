@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Sign in | Ontario Ignition Atlas</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="module" src="/login.js"></script>
+</head>
+<body class="auth-page">
+  <header class="masthead">
+    <div class="wordmark">
+      <span class="mark" aria-hidden="true">◈</span>
+      <div>Ontario <strong>Ignition Atlas</strong><small>COMP 385 · Wildfire ignition research</small></div>
+    </div>
+  </header>
+
+  <main class="auth-main">
+    <section class="auth-card" aria-labelledby="auth-title">
+      <h1 id="auth-title">Sign in to Atlas</h1>
+      <p id="auth-account-note" class="auth-intro" hidden>After you create your account, a Technical Administrator must assign your role.</p>
+
+      <div class="auth-modes" role="group" aria-label="Account access">
+        <button id="sign-in-mode" type="button" aria-pressed="true" aria-controls="auth-form" disabled>Sign in</button>
+        <button id="register-mode" type="button" aria-pressed="false" aria-controls="auth-form" disabled>Create account</button>
+      </div>
+
+      <form id="auth-form" method="post" action="/api/auth/login">
+        <label for="auth-email">Email address</label>
+        <input id="auth-email" name="email" type="email" inputmode="email" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+        <label for="auth-password">Password</label>
+        <input id="auth-password" name="password" type="password" autocomplete="current-password" required>
+        <p id="auth-error" class="auth-error" role="alert" hidden></p>
+        <button id="auth-submit" class="auth-submit" type="submit" disabled>Sign in</button>
+      </form>
+
+      <p id="auth-status" class="auth-status" role="status">Checking sign-in…</p>
+      <noscript><p class="auth-status">Enable JavaScript to sign in to Atlas.</p></noscript>
+    </section>
+  </main>
+
+  <footer>Ontario Ignition Atlas <span>Built for learning · COMP 385</span></footer>
+</body>
+</html>

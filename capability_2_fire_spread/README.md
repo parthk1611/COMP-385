@@ -344,7 +344,7 @@ Details: [the dataset documentation](docs/fire_spread_dataset.md).
 
 ### Exploratory analysis
 
-From [the EDA](docs/eda/README.md), ten charts:
+From [the EDA](../eda/spread/reports/README.md), ten charts:
 
 - A few years and a few huge fires dominate: five years hold 60% of the fires,
   and the 65 fires of 10,000 ha or more (9%) are 75% of the 2.9 million ha burned.

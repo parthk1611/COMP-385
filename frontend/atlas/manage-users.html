@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Manage users | Ontario Ignition Atlas</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/manage-users.css">
+  <script type="module" src="/manage-users.js"></script>
+  <script type="module" src="/auth-controls.js"></script>
+</head>
+<body class="users-page">
+  <header class="masthead users-masthead">
+    <div class="wordmark">
+      <span class="mark" aria-hidden="true">◈</span>
+      <div>Ontario <strong>Ignition Atlas</strong><small>Technical Administrator</small></div>
+    </div>
+    <div class="users-account">
+      <button class="account-sign-out" data-atlas-sign-out type="button" hidden>Log out</button>
+      <span class="account-message" data-atlas-auth-message role="alert" hidden></span>
+    </div>
+  </header>
+
+  <main class="users-main">
+    <h1 id="users-heading">Manage users</h1>
+    <p id="users-status" class="users-status" role="status" aria-atomic="true">Loading accounts…</p>
+    <button id="users-retry" type="button" hidden>Try again</button>
+    <noscript><p>Enable JavaScript to manage accounts.</p></noscript>
+
+    <section id="users-panel" class="users-panel" aria-labelledby="users-heading" hidden>
+      <label class="users-filter" for="users-query">
+        Find by email
+        <input id="users-query" type="search" autocomplete="off">
+      </label>
+
+      <table class="users-table" role="table" aria-label="Atlas accounts">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th scope="col" role="columnheader">Email address</th>
+            <th scope="col" role="columnheader">Role</th>
+          </tr>
+        </thead>
+        <tbody id="users-list" role="rowgroup"></tbody>
+      </table>
+      <p id="users-filter-status" class="users-status" role="status" aria-atomic="true"></p>
+    </section>
+  </main>
+
+  <footer class="users-footer">Ontario Ignition Atlas <span>COMP 385 · Wildfire ignition research</span></footer>
+</body>
+</html>

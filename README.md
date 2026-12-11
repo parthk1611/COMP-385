@@ -15,9 +15,15 @@ backend/
 frontend/
   atlas/              Atlas dashboard and satellite replay
   tests/              JavaScript unit tests and browser integration checks
-scripts/              Shared ignition modelling and data tools
+eda/
+  ignition/           Ignition EDA scripts, notebook, reports and figures
+  spread/             Spread EDA scripts, reports and figures
+preprocessing/
+  ignition/           Label and feature builders, corrected cache and model transforms
+  spread/             Spread dataset builders and validation
+scripts/              Ignition modelling, source downloads and compatibility entry points
 capability_2_fire_spread/
-  scripts/            Shared FBP simulator, data pipeline and viewer exporter
+  scripts/            FBP simulator, source downloads and viewer exporter
   tests/              Spread unit and integration suites
 data/                 Shared inputs and generated feature cache
 docs/                 Architecture, model reports and reproducibility guides
@@ -54,6 +60,56 @@ Open <http://127.0.0.1:8766/> to use **2019 replay** in Atlas. Double-clicking
 For **Seven-day outlook** and the purple selected-cell animation, start the
 [outlook service](ignition_demo/README.md#run-the-seven-day-outlook) alongside
 Atlas. **Satellite replay** opens the archived purple comparison viewer.
+
+### Run Atlas with sign-in
+
+Install the sign-in dependencies, then run the Atlas with a path to a private
+SQLite database. Use the same Python 3.12 environment as the Atlas.
+
+```sh
+python -m pip install -r backend/requirements-auth.txt
+python -m backend.ignition_demo.server --auth-db "$HOME/.atlas/accounts.sqlite3"
+```
+
+Open <http://127.0.0.1:8766/login>. Users can create an account with an email
+and password. Accounts start on **Access pending** until a Technical
+Administrator assigns a role. Atlas includes the two operational roles in
+the report and a simplified Outlook Viewer.
+
+- **Analyst** opens the research dashboard with ignition results, downloads,
+  outlook, and spread replay and simulation.
+- **Technical Administrator** opens **Manage users** to assign roles.
+  Preparing datasets and running model experiments remains an offline workflow.
+- **Outlook Viewer** opens a single page with the seven-day ignition outlook
+  and a six-hour spread simulation for the selected area.
+
+Keep the SQLite database outside the repository. Confirm who controls an
+account before assigning its role, since sign-up uses the email as an account
+ID. Select an account's role and save in Manage users. Choose **No role** to
+return it to pending access. The affected account signs back in after a
+role change.
+
+On an upgrade, existing Analyst and Firefighter accounts use Analyst access,
+Admin accounts become Technical Administrators, and Community accounts
+wait for an assignment. The accounts keep their passwords.
+
+An account from an earlier installation that never had a password requires
+operator-assisted recovery before it can sign in by password.
+
+To set up the first Technical Administrator on a new installation, register
+the account and run this command once from a terminal that can access the
+local database.
+
+```sh
+python -m backend.ignition_demo.server --auth-db "$HOME/.atlas/accounts.sqlite3" --set-role owner@example.org technical_administrator
+```
+
+When using an HTTPS reverse proxy, pass its public origin with
+`--auth-origin`, preserve its Host header, and expose only the Atlas port.
+The outlook service belongs on the private loopback interface.
+
+With the sign-in dependencies installed, run the account and session tests
+with `python -m unittest discover -s backend/tests -p test_auth.py`.
 
 ## Run the tests
 
@@ -109,13 +165,18 @@ development branch, and the learned fire-spread pipeline. Open **Architecture**
 in the demo site's header, or open the standalone HTML directly. Component
 source links point to the verified 18 November 2026 code snapshot.
 
-See [the ignition EDA](docs/eda/README.md) for historical v1.0.0 (48-column)
+See [the ignition EDA](eda/ignition/reports/README.md) for historical v1.0.0 (48-column)
 full-panel counts and missingness from the 2026-10-05 rebuild, feature
 explanations, figures, the notebook, and reproduction commands. The current
 `data/metadata/ignition_feature_selection_v1.json` is the only authoritative
 39-predictor list: 36 original fields, history-censor flag, then coordinates.
 The main corrected-weather cache, HGB and demo all consume these persisted
 fields without appending duplicates; old 36-column caches are rejected.
+
+Run preprocessing modules from the repository root, for example
+`python -m preprocessing.ignition.build_ignition_feature_panel --help` or
+`python -m preprocessing.spread.build_spread_master --help`. The existing commands
+under `scripts/` also work.
 
 The 2026-11-19 main-pipeline rebuild completed the 51-column panel and
 39-column corrected-weather cache. Its retained 80-iteration joblib model

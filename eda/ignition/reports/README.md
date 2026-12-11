@@ -9,7 +9,7 @@ Open [the visual report](eda_report.html), [the text report](eda_report.md), or
 [the notebook](ontario_ignition_eda.ipynb). The
 [feature dictionary](feature_dictionary.csv) explains all 36 recommended source
 predictors. Their machine-readable selection is
-[`ignition_feature_selection_v1.json`](../../data/metadata/ignition_feature_selection_v1.json).
+[`ignition_feature_selection_v1.json`](../../../data/metadata/ignition_feature_selection_v1.json).
 
 ## Findings
 
@@ -60,9 +60,9 @@ the full panel and generated row samples are excluded from Git.
 Run from the repository root in an environment with the optional EDA packages:
 
 ```sh
-python -m pip install -r requirements-eda.txt
-python scripts/run_ignition_eda.py
-python scripts/build_ignition_eda_report.py
+python -m pip install -r eda/requirements.txt
+python -m eda.ignition.run_ignition_eda
+python -m eda.ignition.build_ignition_eda_report
 ```
 
 The default input is the generated repository
@@ -72,11 +72,11 @@ in `ABOUT.md` explain its generation. An already downloaded uncompressed CSV
 can be used without a rebuild:
 
 ```sh
-python scripts/run_ignition_eda.py --input /path/to/ontario_fire_region_10km_daily_ignition_features_v1.csv
-python scripts/build_ignition_eda_report.py
+python -m eda.ignition.run_ignition_eda --input /path/to/ontario_fire_region_10km_daily_ignition_features_v1.csv
+python -m eda.ignition.build_ignition_eda_report
 ```
 
-Both commands default to `docs/eda`. Use `--output-dir` for the scan and
+Both commands default to `eda/ignition/reports`. Use `--output-dir` for the scan and
 `--eda-dir` for rendering when keeping experimental artifacts elsewhere.
 The scan also accepts `--grid` and `--feature-selection`. Rendering requires
 the ignored uniform/positive samples; regenerate them with the scan first.

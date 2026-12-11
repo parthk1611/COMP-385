@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explore the Atlas seven-day research outlook and six-hour wildfire scenarios.">
+  <title>Outlook Viewer | Ontario Ignition Atlas</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/outlook-view.css">
+  <script type="module" src="/outlook-view.js"></script>
+  <script type="module" src="/auth-controls.js"></script>
+</head>
+<body class="viewer-page">
+  <header class="masthead viewer-header">
+    <div class="wordmark">
+      <span class="mark" aria-hidden="true">◈</span>
+      <div>Ontario <strong>Ignition Atlas</strong><small>Outlook Viewer</small></div>
+    </div>
+    <div class="viewer-account">
+      <button class="account-sign-out" data-atlas-sign-out type="button" hidden>Log out</button>
+      <span class="account-message" data-atlas-auth-message role="alert" hidden></span>
+    </div>
+  </header>
+
+  <main class="viewer-main">
+    <div class="viewer-intro">
+      <h1>Seven-day ignition outlook</h1>
+      <p>Explore research estimates of where a wildfire could start. For current wildfire conditions and restrictions, see <a href="https://www.ontario.ca/page/forest-fires">Ontario’s official forest fire information</a>.</p>
+    </div>
+
+    <section id="viewer-date-section" class="viewer-date-section" aria-labelledby="viewer-date-title" hidden>
+      <h2 id="viewer-date-title">Choose a day</h2>
+      <div id="viewer-days" class="viewer-days" role="group" aria-labelledby="viewer-date-title"></div>
+    </section>
+    <p id="viewer-status" class="viewer-status" role="status" aria-atomic="true">Loading the seven-day outlook…</p>
+    <button id="viewer-retry" type="button" hidden>Try again</button>
+    <noscript><p>Enable JavaScript to view the outlook.</p></noscript>
+
+    <div id="viewer-day" class="viewer-day" hidden>
+      <figure class="viewer-card">
+        <header class="viewer-map-header">
+          <div><h2>Ontario study area</h2><p id="viewer-date"></p></div>
+          <p id="viewer-source" class="viewer-source"></p>
+        </header>
+        <svg id="viewer-map" class="viewer-map" viewBox="0 0 720 475" role="img" aria-labelledby="viewer-map-title viewer-map-description">
+          <title id="viewer-map-title">Map of highlighted areas in Ontario</title>
+          <desc id="viewer-map-description">Grid north is at the top. Highlighted squares show the top one percent of areas the model ranked for the selected day. A dropdown provides an alternative way to choose a highlighted area.</desc>
+          <g id="viewer-geography"></g>
+        </svg>
+        <figcaption class="viewer-map-caption">
+          <span class="viewer-key"><span class="viewer-highlight-swatch" aria-hidden="true"></span>Highlighted area</span>
+          <span>Highlights are the model’s top 1% for the day. A high rank can still mean a small estimated chance.</span>
+        </figcaption>
+      </figure>
+
+      <section class="viewer-card viewer-inspector" aria-labelledby="viewer-area-title">
+        <h2 id="viewer-area-title">Area details</h2>
+        <label for="viewer-area">Choose an area</label>
+        <select id="viewer-area"></select>
+        <p class="viewer-map-hint">Choose a highlight from the list or select an area on the map.</p>
+        <p id="viewer-area-rank" class="viewer-area-rank"></p>
+        <div id="viewer-estimate">
+          <p id="viewer-probability" class="viewer-probability"></p>
+          <p class="viewer-probability-label">Estimated chance of ignition that day</p>
+        </div>
+        <p id="viewer-season" class="viewer-season" hidden>This date is outside the season used to evaluate the outlook.</p>
+        <button id="viewer-simulate" class="viewer-primary" type="button">Simulate spread</button>
+        <p id="viewer-spread-status" class="viewer-status" role="status" aria-atomic="true"></p>
+      </section>
+    </div>
+
+    <section id="viewer-spread" class="viewer-card viewer-spread" aria-labelledby="viewer-spread-title" hidden>
+      <header class="viewer-map-header">
+        <div><h2 id="viewer-spread-title" tabindex="-1">Six-hour spread scenario</h2><p id="viewer-scenario-date"></p></div>
+      </header>
+      <p id="viewer-outcome" class="viewer-outcome"></p>
+      <canvas id="viewer-spread-map" class="viewer-spread-map" width="720" height="390" role="img" aria-label="Grid north-up view of the starting point and simulated spread"></canvas>
+      <div id="viewer-player" class="viewer-player" hidden>
+        <button id="viewer-play" class="viewer-primary" type="button">Play</button>
+        <label for="viewer-timeline">Time since start<input id="viewer-timeline" type="range" min="0" max="360" step="1" value="0"></label>
+        <span id="viewer-clock"></span>
+      </div>
+      <p class="viewer-spread-caption"><span class="viewer-spread-swatch" aria-hidden="true"></span>Simulated burned area <span class="viewer-start-swatch" aria-hidden="true"></span>Starting point</p>
+      <p id="viewer-moisture" class="viewer-moisture"></p>
+    </section>
+  </main>
+
+  <footer class="viewer-footer">Ontario Ignition Atlas <span>COMP 385 · Wildfire ignition research</span></footer>
+</body>
+</html>

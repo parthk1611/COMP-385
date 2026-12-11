@@ -5,29 +5,18 @@ from __future__ import annotations
 import bz2
 import csv
 import gzip
-import importlib.util
 import json
-import sys
 import tempfile
 import unittest
 from argparse import Namespace
 from datetime import date, timedelta
 from pathlib import Path
 
+from preprocessing.ignition import build_cdem_terrain_summary as CDEM
+from preprocessing.ignition import build_ignition_feature_panel as FEATURES
+
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-MODULE_PATH = PROJECT_ROOT / "scripts/build_ignition_feature_panel.py"
-SPEC = importlib.util.spec_from_file_location("ignition_feature_panel", MODULE_PATH)
-assert SPEC and SPEC.loader
-FEATURES = importlib.util.module_from_spec(SPEC)
-sys.modules[SPEC.name] = FEATURES
-SPEC.loader.exec_module(FEATURES)
-
-CDEM_SPEC = importlib.util.spec_from_file_location("cdem_terrain_summary", PROJECT_ROOT / "scripts/build_cdem_terrain_summary.py")
-assert CDEM_SPEC and CDEM_SPEC.loader
-CDEM = importlib.util.module_from_spec(CDEM_SPEC)
-sys.modules[CDEM_SPEC.name] = CDEM
-CDEM_SPEC.loader.exec_module(CDEM)
 
 
 def all_panel_dates() -> list[date]:

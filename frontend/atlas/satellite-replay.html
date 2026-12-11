@@ -39,6 +39,9 @@
   h2 { font-size: 13px; font-weight: 600; color: var(--muted); margin: 0; }
   p { margin: 0; }
   .lede { color: var(--muted); max-width: 68ch; }
+  .replay-account { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin: 0 0 8px; }
+  .replay-account button { background: var(--surface); border: 1px solid var(--border); border-radius: 7px; font-weight: 600; padding: 6px 12px; cursor: pointer; white-space: nowrap; }
+  .replay-account span { color: var(--muted); font-size: 13px; }
   .controls { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: end; }
   .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
   .field label, .field .label { font-size: 13px; color: var(--muted); }
@@ -135,8 +138,13 @@
   }
 </style><div style="padding:12px;background:#ffe9bc;color:#3b2b12;font:14px system-ui">Corrected research reconstruction — final-perimeter assisted; not validated as a live forecast. 1/3/6-hour controls are simulation outputs, not validated horizon skill.</div>
 
+<script type="module" src="/auth-controls.js"></script>
 <div class="page">
   <header class="block">
+    <div class="replay-account">
+      <button data-atlas-sign-out type="button" hidden>Log out</button>
+      <span data-atlas-auth-message role="alert" hidden></span>
+    </div>
     <h1>Fire Spread Replay</h1>
     <p class="lede">Real Ontario wildfires run through the wind-driven spread simulator. Each step starts from where satellites last saw the fire, runs forward on that day's wind and fuel moisture, and is then compared with what the next satellite pass saw.</p>
   </header>
