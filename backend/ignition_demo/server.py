@@ -13,6 +13,7 @@ import sys
 import threading
 import webbrowser
 from functools import lru_cache
+from http.client import HTTPConnection, HTTPException
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
@@ -34,11 +35,12 @@ SPREAD_ROOT = ROOT / "capability_2_fire_spread"
 SPREAD_TIMEOUT_S = 600
 STATIC_FILES = {
     "/": (WEB / "index.html", "text/html"),
+    "/outlook": (WEB / "index.html", "text/html"),
+    "/satellite-replay": (WEB / "satellite-replay.html", "text/html"),
     "/app.js": (WEB / "app.js", "text/javascript"),
     "/spread-playback.mjs": (WEB / "spread-playback.mjs", "text/javascript"),
     "/style.css": (WEB / "style.css", "text/css"),
     "/architecture": (ROOT / "docs/ignition_demo/architecture.html", "text/html"),
-    "/spread-viewer": (ROOT / "frontend/spread_viewer/fire_spread_viewer.html", "text/html"),
 }
 
 
@@ -241,7 +243,7 @@ class DemoStore:
         return stream.getvalue().encode("utf-8")
 
 
-def make_handler(store):
+def make_handler(store, outlook_port=8772):
     class Handler(BaseHTTPRequestHandler):
         def reply(self, status, body, content_type="application/json; charset=utf-8", download=None):
             if not isinstance(body, bytes):
@@ -256,6 +258,37 @@ def make_handler(store):
             self.end_headers()
             self.wfile.write(body)
 
+        def reply_outlook(self, request):
+            path = request.path
+            if request.query:
+                path += "?" + request.query
+            timeout = 75 if request.path == "/api/atlas-spread" else 8
+            connection = HTTPConnection("127.0.0.1", outlook_port, timeout=timeout)
+            try:
+                if outlook_port == self.server.server_port:
+                    raise HTTPException("Outlook port matches Atlas port")
+                connection.request("GET", path)
+                with connection.getresponse() as response:
+                    status = response.status
+                    kind = response.headers.get_content_type()
+                    if kind not in ("application/json", "text/csv"):
+                        raise HTTPException("Unexpected outlook data format")
+                    body = response.read()
+            except TimeoutError:
+                self.reply(504, {"message": "The outlook service did not respond in time."})
+                return
+            except (OSError, HTTPException):
+                if outlook_port == self.server.server_port:
+                    message = "Use --outlook-port to point the Atlas to the outlook service on a different port."
+                else:
+                    message = f"Start the local outlook service on port {outlook_port}, then reload."
+                self.reply(503, {"message": message})
+                return
+            finally:
+                connection.close()
+            download = "ontario_estimates.csv" if kind == "text/csv" else None
+            self.reply(status, body, kind + "; charset=utf-8", download)
+
         def do_GET(self):
             request = urlsplit(self.path)
             params = parse_qs(request.query, keep_blank_values=True)
@@ -264,6 +297,8 @@ def make_handler(store):
                     self.reply(200, store.metadata)
                 elif request.path == "/api/grid":
                     self.reply(200, store.map_grid())
+                elif request.path in ("/api/ignition-outlook", "/api/ignition-cells", "/api/atlas-spread"):
+                    self.reply_outlook(request)
                 elif request.path in ("/api/predictions", "/api/cell", "/api/download", "/api/spread"):
                     if len(params.get("date", [])) != 1:
                         raise ValueError("Supply exactly one date")
@@ -310,13 +345,16 @@ def make_handler(store):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8766)
+    parser.add_argument("--outlook-port", type=int, default=8772, help="Port of the local outlook service")
     parser.add_argument("--open", action="store_true", help="Open the demo in your browser")
     args = parser.parse_args()
+    if not 1 <= args.outlook_port <= 65535:
+        parser.error("--outlook-port must be between 1 and 65535")
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     try:
         with threadpool_limits(limits=2):
             store = DemoStore()
-            server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(store))
+            server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(store, args.outlook_port))
             url = f"http://127.0.0.1:{args.port}"
             print(f"Ignition demo ready: {url}\nPress Ctrl+C to stop.", flush=True)
             if args.open:

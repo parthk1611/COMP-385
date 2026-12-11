@@ -128,6 +128,10 @@ def directional_rate(head: float, back: float, flank: float, angle_from_head_deg
     semi_major, offset = (head + back) / 2.0, (head - back) / 2.0
     cos_t, sin_t = math.cos(math.radians(angle_from_head_deg)), math.sin(math.radians(angle_from_head_deg))
     denominator = flank**2 * cos_t**2 + semi_major**2 * sin_t**2
+    if denominator == 0.0:
+        # Squaring very small rates can underflow.
+        angle = angle_from_head_deg % 360.0
+        return head if angle == 0.0 else back if angle == 180.0 else 0.0
     root = flank**2 * cos_t**2 + (semi_major**2 - offset**2) * sin_t**2
     return (offset * flank**2 * cos_t + semi_major * flank * math.sqrt(max(root, 0.0))) / denominator
 

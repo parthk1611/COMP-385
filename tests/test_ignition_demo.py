@@ -217,12 +217,14 @@ class HttpTests(unittest.TestCase):
             page = response.read()
             self.assertIn(b"Ontario Ignition Atlas", page)
             self.assertIn(b'href="/architecture"', page)
-            self.assertIn(b'href="/spread-viewer"', page)
+            self.assertIn(b'href="/outlook"', page)
+            self.assertIn(b'href="/satellite-replay"', page)
         for path, content_type, marker in (
             ("/app.js", "text/javascript", b"spread-playback.mjs"),
             ("/spread-playback.mjs", "text/javascript", b"export function spreadAreaAt"),
             ("/style.css", "text/css", b".masthead"),
-            ("/spread-viewer", "text/html", b"window.SPREAD_VIEWER_DATA ="),
+            ("/outlook", "text/html", b'id="outlook-nav"'),
+            ("/satellite-replay", "text/html", b"Simulated growth, purple where it burned first"),
         ):
             with self.subTest(path=path), self.get(path) as response:
                 self.assertEqual(response.status, 200)
@@ -240,6 +242,9 @@ class HttpTests(unittest.TestCase):
         with self.assertRaises(HTTPError) as raised:
             self.get("/../AGENTS.md")
         self.assertEqual(raised.exception.code, 404)
+        with self.assertRaises(HTTPError) as retired_viewer:
+            self.get("/spread-viewer")
+        self.assertEqual(retired_viewer.exception.code, 404)
 
 
 class ExportIntegrityTests(unittest.TestCase):

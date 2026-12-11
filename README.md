@@ -1,18 +1,19 @@
 # COMP-385
 
-The COMP-385 Ontario Wildfire Atlas replays historical ignition scores, runs
-what-if fire spread from a selected cell, and compares historical spread
-predictions with satellite observations.
+The COMP-385 Ontario Wildfire Atlas replays historical ignition scores, shows
+an experimental seven-day outlook, runs what-if fire spread from a selected
+cell, and compares historical spread with satellite observations.
 
 ## Application layout
 
 ```text
 backend/
-  ignition_demo/       Python HTTP API, model loading and spread subprocess
-  requirements.txt    Pinned Atlas dependencies
+  ignition_demo/            Python APIs for Atlas and the outlook service
+  requirements.txt          Pinned historical Atlas dependencies
+  requirements-outlook.txt  Pinned seven-day outlook dependencies
+  tests/                    Outlook integration tests
 frontend/
-  atlas/              Dashboard HTML, CSS and JavaScript
-  spread_viewer/      Standalone historical replay with embedded data and its template
+  atlas/              Atlas dashboard and satellite replay
   tests/              JavaScript unit tests and browser integration checks
 scripts/              Shared ignition modelling and data tools
 capability_2_fire_spread/
@@ -39,9 +40,8 @@ Transfer the trusted retained HGB80 export at
 39-feature cache at `data/interim/ignition_modeling_cache/`, or rebuild both
 using the [Atlas setup guide](ignition_demo/README.md). The frozen 10 km grid
 is tracked. Live FBP spread uses its pinned tuning and cached fuel, terrain
-and weather, or the remote source services on the first run. The historical
-spread viewer includes its data and can also be opened directly at
-[`frontend/spread_viewer/fire_spread_viewer.html`](frontend/spread_viewer/fire_spread_viewer.html).
+and weather, or the remote source services on the first run. The archived
+satellite replay includes its data in Atlas.
 
 ```powershell
 .\Start-IgnitionDemo.ps1 -NoBrowser
@@ -49,9 +49,11 @@ spread viewer includes its data and can also be opened directly at
 .\.venv-demo\Scripts\python.exe -m backend.ignition_demo.server
 ```
 
-Open <http://127.0.0.1:8766/> and use **Spread replay** to open the historical
-viewer. Double-clicking `Start-IgnitionDemo.cmd` also starts the server and
-opens the Atlas in a browser.
+Open <http://127.0.0.1:8766/> to use **2019 replay** in Atlas. Double-clicking
+`Start-IgnitionDemo.cmd` also starts the server and opens Atlas in a browser.
+For **Seven-day outlook** and the purple selected-cell animation, start the
+[outlook service](ignition_demo/README.md#run-the-seven-day-outlook) alongside
+Atlas. **Satellite replay** opens the archived purple comparison viewer.
 
 ## Run the tests
 

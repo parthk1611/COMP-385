@@ -85,7 +85,7 @@ async (page) => {
   await page.setViewportSize({width: 1440, height: 1000});
   await page.evaluate(() => scrollTo(0, 0));
   const viewerPromise = page.waitForEvent('popup');
-  await page.getByRole('link', {name: 'Spread replay ↗', exact: true}).click();
+  await page.getByRole('link', {name: 'Satellite replay ↗', exact: true}).click();
   const viewer = await viewerPromise;
   viewer.on('pageerror', error => errors.push(error.message));
   await viewer.emulateMedia({reducedMotion: 'reduce'});
@@ -96,10 +96,10 @@ async (page) => {
   await viewer.locator('#fire-select').selectOption({index: 1});
   assert(await viewer.locator('#map-heading').innerText() !== firstIncident, 'Incident selection did not update the map');
   assert(await viewer.locator('#steps-body tr').count() > 1, 'Selected incident has no playback steps');
-  await viewer.locator('#step-range').focus();
+  await viewer.locator('#hour').focus();
   await viewer.keyboard.press('End');
-  assert(await viewer.locator('#step-range').inputValue() === await viewer.locator('#step-range').getAttribute('max'),
-    'Replay did not seek to the final step');
+  assert(await viewer.locator('#hour').inputValue() === await viewer.locator('#hour').getAttribute('max'),
+    'Replay did not seek to the end of the step');
   await viewer.getByRole('button', {name: 'Play', exact: true}).click();
   await viewer.getByRole('button', {name: 'Pause', exact: true}).click();
   await viewer.close();

@@ -25,9 +25,47 @@ The header's **Architecture** link opens the full interactive Archify diagram
 at `/architecture` in a new tab. The same self-contained page is committed at
 `docs/ignition_demo/architecture.html` and can be opened directly without
 starting the prediction server.
-The **Spread replay** link opens the historical viewer at `/spread-viewer`.
-You can also open [the self-contained viewer file](../frontend/spread_viewer/fire_spread_viewer.html)
-without the Python service.
+**Satellite replay** opens the archived purple animation with observations
+from the next satellite pass at `/satellite-replay`.
+
+## Run the seven-day outlook
+
+Atlas uses a second local service for the outlook. Use Python 3.13 for this
+service to match the saved research model. From the repository root, run:
+
+```sh
+uv venv --python 3.13 .venv-outlook
+uv pip install --python .venv-outlook/bin/python -r backend/requirements-outlook.txt
+.venv-outlook/bin/python -m backend.ignition_demo.outlook_service --workspace "/path/to/research-data"
+```
+
+On Windows, use `.venv-outlook/Scripts/python.exe` in the last two commands.
+Keep the Python 3.12 Atlas process running alongside it and open
+<http://127.0.0.1:8766/outlook>. The outlook service defaults to port 8772.
+When changing that port, pass the same number to Atlas with
+`python -m backend.ignition_demo.server --outlook-port PORT`.
+
+Set `--workspace` to the existing research workspace or transfer these inputs
+from the team's trusted copy, preserving their paths and checksums.
+
+| Path under the workspace | Used for |
+| --- | --- |
+| `data/processed/ontario_range_v1/{runtime_manifest.json,grid.parquet,seasonal_2026.npy}` | Seasonal baseline and map grid |
+| `data/processed/ontario_7day_v1/model.json` and the joblib file it names | Weather-adjusted outlook |
+| `data/interim/cdem_terrain_10km_summary.csv` in the checkout or the workspace | Terrain features for the trained model |
+| `data/raw/ontario/fbp/2024/*.tif` and `data/raw/ontario/mrdem_30m/*.tif` | Fuel and terrain for spread |
+
+The outlook refreshes Open-Meteo weather while running. Use
+`--saved-weather-only` to read existing outlook receipts. Spread still
+requires live weather and dated starting moisture. It checks CWFIS first and
+uses [Copernicus GWIS / ECMWF](https://gwis.jrc.ec.europa.eu/applications/data-and-services)
+modeled moisture when CWFIS is unavailable. The result shows the source and date.
+
+Select a date and a cell, then choose **Simulate six-hour spread** in the Cell
+Inspector. **Simulate top three** runs the three highest-scored cells for that
+date. Use **Play** or the slider on the map to watch the purple-to-blue
+arrival times. Today's scenarios start near the current time. Later scenarios
+start at noon Eastern time. The outlook and spread results are research estimates.
 
 ## Setup on another Windows machine
 
@@ -92,7 +130,9 @@ numeric values are JSON `null`. Scores are fractions between 0 and 1.
 | GET endpoint | Response |
 | --- | --- |
 | `/architecture` | Full interactive architecture of both AI capabilities |
-| `/spread-viewer` | Standalone historical replay with embedded incident data |
+| `/satellite-replay` | Archived purple replay and satellite comparison |
+| `/outlook` | Experimental seven-day ignition dashboard |
+| `/api/atlas-spread?date=YYYY-MM-DD&grid_id=...` | Six-hour outlook spread for a selected cell. Omit `grid_id` to run the top three. |
 | `/api/metadata` | Date range, 80-iteration model provenance, ordered 39 features, illustrative cutoffs and limitations |
 | `/api/grid` | EPSG:3978 cell origins, geographic centroids and the frozen 10 km grid footprint (not an official boundary) |
 | `/api/predictions?date=2019-07-01` | Scores, recorded labels, weather quality and all eight daily confusion tables |
@@ -111,6 +151,10 @@ return 404. Missing startup artifacts produce a recovery instruction.
 .\.venv-demo\Scripts\python.exe -m unittest discover -s tests -v
 node --test frontend/tests/spread-playback.test.mjs
 ```
+
+Run `python -m pytest backend/tests/test_outlook.py` in the outlook environment
+with pytest installed to check the outlook routes, selected-cell run and
+fuel-moisture fallback.
 
 Real-artifact checks run when the main retained export exists. Otherwise,
 isolated joblib/cache fixtures exercise the model-selection, HTTP and integrity

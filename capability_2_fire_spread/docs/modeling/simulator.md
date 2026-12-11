@@ -77,10 +77,10 @@ simulator is then scored once on a seeded sample of 24 holdout fires
 - No crown-fire transition, spotting or suppression. Repeated runs for
   confidence bands are not built yet.
 
-## Interface
+## Offline research viewer
 
-[`frontend/spread_viewer/fire_spread_viewer.html`](../../../frontend/spread_viewer/fire_spread_viewer.html)
-is a self-contained page that shows the best
+The export command below generates `viewer/fire_spread_viewer.html` under
+`capability_2_fire_spread/`. This self-contained research page shows the best
 learned model (the CNN) beside this simulator on three holdout fires. It plays
 through each fire's steps as an animation: the area burned so far and the cells
 the chosen model predicts (both predict the same number), then the cells the
