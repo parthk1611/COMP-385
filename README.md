@@ -1,6 +1,76 @@
 # COMP-385
 
-Ontario wildfire ignition modelling data for COMP-385.
+The COMP-385 Ontario Wildfire Atlas replays historical ignition scores, runs
+what-if fire spread from a selected cell, and compares historical spread
+predictions with satellite observations.
+
+## Application layout
+
+```text
+backend/
+  ignition_demo/       Python HTTP API, model loading and spread subprocess
+  requirements.txt    Pinned Atlas dependencies
+frontend/
+  atlas/              Dashboard HTML, CSS and JavaScript
+  spread_viewer/      Standalone historical replay with embedded data and its template
+  tests/              JavaScript unit tests and browser integration checks
+scripts/              Shared ignition modelling and data tools
+capability_2_fire_spread/
+  scripts/            Shared FBP simulator, data pipeline and viewer exporter
+  tests/              Spread unit and integration suites
+data/                 Shared inputs and generated feature cache
+docs/                 Architecture, model reports and reproducibility guides
+tests/                Ignition and HTTP integration suites
+```
+
+## Set up and run the Atlas
+
+Use Python 3.12. Run these commands in PowerShell from the repository root.
+
+```powershell
+py -3.12 -m venv .venv-demo
+.\.venv-demo\Scripts\python.exe -m pip install -r backend/requirements.txt
+# For live FBP spread, add the geospatial dependencies used by the bridge.
+.\.venv-demo\Scripts\python.exe -m pip install pyproj==3.8.0 rasterio==1.5.2
+```
+
+Transfer the trusted retained HGB80 export at
+`artifacts/ignition_modeling/retained_coordinate_hgb/` and its matching
+39-feature cache at `data/interim/ignition_modeling_cache/`, or rebuild both
+using the [Atlas setup guide](ignition_demo/README.md). The frozen 10 km grid
+is tracked. Live FBP spread uses its pinned tuning and cached fuel, terrain
+and weather, or the remote source services on the first run. The historical
+spread viewer includes its data and can also be opened directly at
+[`frontend/spread_viewer/fire_spread_viewer.html`](frontend/spread_viewer/fire_spread_viewer.html).
+
+```powershell
+.\Start-IgnitionDemo.ps1 -NoBrowser
+# Or launch the module directly from the repository root.
+.\.venv-demo\Scripts\python.exe -m backend.ignition_demo.server
+```
+
+Open <http://127.0.0.1:8766/> and use **Spread replay** to open the historical
+viewer. Double-clicking `Start-IgnitionDemo.cmd` also starts the server and
+opens the Atlas in a browser.
+
+## Run the tests
+
+```powershell
+.\.venv-demo\Scripts\python.exe -m unittest discover -s tests -v
+node --test frontend/tests/spread-playback.test.mjs
+py -3.12 -m venv .venv-spread
+.\.venv-spread\Scripts\python.exe -m pip install -r capability_2_fire_spread/requirements.txt
+Push-Location capability_2_fire_spread
+..\.venv-spread\Scripts\python.exe -m unittest discover -s tests -v
+Pop-Location
+```
+
+Use Node.js 20 or later for the browser tests. With the Atlas running, follow
+the [Playwright instructions](ignition_demo/README.md#checks) to verify the
+dashboard, CSV export and historical replay end to end. The Python suites run
+their fixture tests on a fresh checkout and identify which real-artifact
+checks need generated files. The [spread guide](capability_2_fire_spread/README.md)
+lists the commands to rebuild those files.
 
 The established baseline is a 2010–2019 Ontario Fire Region 10 km fire-season
 cell/day ignition label panel. The large label and feature panels are
@@ -14,7 +84,7 @@ fixed per full 10 km cell, not ignition locations or clipped centroids.
 
 See [the ignition feature documentation](docs/ignition_features.md) for source
 provenance, leakage boundaries, deferred feature families, and reproducible
-build commands. This branch's work focuses on the ignition panel.
+build commands.
 
 See [the completed model comparison](docs/modeling/final_report.md) for the
 logistic regression and histogram gradient boosting results, independent

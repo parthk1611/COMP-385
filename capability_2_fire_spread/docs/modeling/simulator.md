@@ -79,7 +79,8 @@ simulator is then scored once on a seeded sample of 24 holdout fires
 
 ## Interface
 
-`viewer/fire_spread_viewer.html` is a self-contained page that shows the best
+[`frontend/spread_viewer/fire_spread_viewer.html`](../../../frontend/spread_viewer/fire_spread_viewer.html)
+is a self-contained page that shows the best
 learned model (the CNN) beside this simulator on three holdout fires. It plays
 through each fire's steps as an animation: the area burned so far and the cells
 the chosen model predicts (both predict the same number), then the cells the

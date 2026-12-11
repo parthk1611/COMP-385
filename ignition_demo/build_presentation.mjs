@@ -76,7 +76,7 @@ function table(s, values, top, heights = 330, widths = [760, 380]) {
   });
 }
 {
-  const s = slide('Exploring one cell and one day', 'output/playwright/map-inspector.png; scripts/ignition_demo/server.py',
+  const s = slide('Exploring one cell and one day', 'output/playwright/map-inspector.png; backend/ignition_demo/server.py',
     'Demonstrate date selection, map navigation and inspection. The screenshot uses the fixed July 1 default. Inputs are context rather than causal explanations. The photograph-like asset is an actual screenshot of the local application.');
   s.images.add({blob: new Uint8Array(await fs.readFile(path.join(root, 'output/playwright/map-inspector.png'))), contentType: 'image/png', alt: 'Actual Ontario ignition map with selected-cell score and weather inputs',
     fit: 'contain', position: {left: 70, top: 195, width: 1140, height: 430}});

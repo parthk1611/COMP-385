@@ -36,5 +36,6 @@ data/interim/ignition_modeling_cache_legacy_v2/
 artifacts/ignition_demo/
 output/playwright/
 .playwright-cli/
+/frontend/spread_viewer/spread_viewer_data.js
 /ontario_fire_region_10km_daily_ignition_features_v1.csv.gz
 .venv-spread/

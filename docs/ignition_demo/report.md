@@ -37,7 +37,7 @@ seed 385, no class weighting, no early stopping and no calibration.
 `scripts/ignition_modeling/run.py` exports `selected_system.joblib`,
 `model_metadata.json`, `training.json` and `verification.json` under
 `artifacts/ignition_modeling/retained_coordinate_hgb/`.
-`scripts/ignition_demo/reconstruct.py` delegates to that same pipeline.
+`backend/ignition_demo/reconstruct.py` delegates to that same pipeline.
 
 The current export was recreated from clean commit
 `1cff710d4ea388acfeefa72cdbd7bd17696db61d`; its metadata records

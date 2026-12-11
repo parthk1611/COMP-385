@@ -1,3 +1,5 @@
+import {spreadAreaAt} from './spread-playback.mjs';
+
 const $ = id => document.getElementById(id);
 const pct = (value, digits = 2) => value == null ? '—' : `${(100 * value).toFixed(digits)}%`;
 const number = value => value == null ? '—' : Number(value).toLocaleString('en-CA', {maximumFractionDigits: 2});
@@ -332,22 +334,13 @@ function renderSpreadRaster(now) {
   raster.context.putImageData(raster.image, 0, 0);
   raster.drawnAt = now;
 }
-const SEED_AREA_HA = 0.81;       // the 90 m start cell
 const compass = degrees => ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(((degrees % 360) + 360) % 360 / 45) % 8];
-function spreadAreaAt(minutes) {
-  // Area burned by the end of each hour comes from the 90 m grid; interpolate within the hour.
-  const byHour = state.spread.area_by_hour_ha || [];
-  if (!byHour.length) return null;
-  const hour = Math.floor(minutes / 60), before = hour === 0 ? SEED_AREA_HA : byHour[Math.min(hour, byHour.length) - 1];
-  const after = byHour[Math.min(hour, byHour.length - 1)];
-  return before + (after - before) * (minutes / 60 - hour);
-}
 function updateSpreadClock() {
   const spread = state.spread, minutes = state.spreadTime;
   const [day, clock] = spread.start.local_standard_time.split(' ');
   const [y, mo, d] = day.split('-').map(Number), [h, mi] = clock.split(':').map(Number);
   const local = new Date(Date.UTC(y, mo - 1, d, h, mi) + minutes * 60000).toISOString().slice(0, 16).replace('T', ' ');
-  const weather = spreadWeather(), area = spreadAreaAt(minutes);
+  const weather = spreadWeather(), area = spreadAreaAt(spread.area_by_hour_ha || [], minutes);
   text('spread-clock', `+${Math.floor(minutes / 60)} h ${String(Math.floor(minutes % 60)).padStart(2, '0')} min · ${local} local` +
     (area == null ? '' : ` · ${number(Math.round(area * 10) / 10)} ha`) +
     (weather ? ` · wind ${Math.round(weather.wind_kmh)} km/h from ${compass(weather.wind_from_deg)}` : ''));
@@ -432,10 +425,10 @@ function moveCamera(target, ease) {
   state.tx = width / 2 - scale * x; state.ty = viewHeight / 2 + scale * y;
 }
 function stopFollowing() { state.followSpread = false; }
-function spreadReady() {
+function spreadReady(resetStatus = true) {
   const ready = state.selected != null && !!state.day && !state.spreadRunning;
   for (const id of ['spread-hour', 'spread-hours', 'run-spread']) $(id).disabled = !ready;
-  if (!state.spreadRunning && !state.spread) text('spread-status', state.selected == null ? 'Select a cell on the map or in the ranking first.'
+  if (resetStatus && !state.spreadRunning && !state.spread) text('spread-status', state.selected == null ? 'Select a cell on the map or in the ranking first.'
     : `Ready to start a fire at the centre of ${state.grid.cells[state.selected].id} on ${state.day.date}.`);
 }
 function clearSpread() {
@@ -486,7 +479,7 @@ async function runSpread() {
   } catch (cause) {
     if (request === state.spreadRequest) text('spread-status', cause.message);
   } finally {
-    if (request === state.spreadRequest) { state.spreadRunning = false; spreadReady(); }
+    if (request === state.spreadRequest) { state.spreadRunning = false; spreadReady(false); }
   }
 }
 function hit(x, y) {

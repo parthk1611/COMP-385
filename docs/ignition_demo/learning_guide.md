@@ -22,7 +22,7 @@ flag, then cell-centre easting/northing. The only feature list is
 `data/metadata/ignition_feature_selection_v1.json`. HGB preprocessing
 preserves all 39 fields and native NaNs; it does not add a 40th input.
 
-`scripts/ignition_demo/reconstruct.py` delegates to panel validation, the
+`backend/ignition_demo/reconstruct.py` delegates to panel validation, the
 corrected-cache builder and `scripts/ignition_modeling/run.py`.
 The main runner fits 2010–2016, saves a joblib bundle, checks reload agreement
 and optionally compares every development prediction with the experiment
@@ -35,13 +35,13 @@ another model.
 
 ## 2. Trace a request
 
-Changing the date triggers `loadDay` in `ignition_demo/web/app.js`. The browser
+Changing the date triggers `loadDay` in `frontend/atlas/app.js`. The browser
 requests `/api/predictions?date=2019-07-01`. The Python handler validates the
 date, reads its rows, orders them to match the map grid, and runs the saved
 pipeline. JSON carries the results back to the browser. A small in-memory
 cache avoids repeatedly scoring a recently viewed date.
 
-`DemoStore._day` in `scripts/ignition_demo/server.py` is the main bridge between
+`DemoStore._day` in `backend/ignition_demo/server.py` is the main bridge between
 data and model. It reads exactly the approved feature order. Dates, IDs and
 labels are not in that numerical matrix. The date selects the rows; it does
 not become an extra model input.

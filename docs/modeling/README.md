@@ -62,8 +62,8 @@ directories; choose `--output` explicitly for another run.
 
 ## Demo
 
-`python -m scripts.ignition_demo.server` loads this main-pipeline export and
-the current cache. `scripts.ignition_demo.reconstruct` delegates to the same
+`python -m backend.ignition_demo.server` loads this main-pipeline export and
+the current cache. `backend.ignition_demo.reconstruct` delegates to the same
 cache builder and main trainer; it does not recreate the old 40-iteration
 model. Demo score cutoffs are explicitly illustrative, not the old model's
 validated threshold policy. Historical performance is not relabelled as the

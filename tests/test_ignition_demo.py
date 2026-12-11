@@ -22,12 +22,12 @@ from scripts.ignition_modeling.contract import CACHE_VERSION, RETAINED_HGB_PARAM
 from scripts.ignition_modeling.preprocessing import HistoryIndicator
 from scripts.ignition_modeling.run import predict_bundle
 from scripts.ignition_modeling.weather import sha256
-from scripts.ignition_demo.common import read_json, write_json
+from backend.ignition_demo.common import read_json, write_json
 
-from scripts.ignition_demo.common import (
+from backend.ignition_demo.common import (
     CACHE, OUTPUT, FEATURE_NAMES, alert_policy, checked_probabilities, confusion, validate_date,
 )
-from scripts.ignition_demo.server import DemoStore, SpreadUnavailable, make_handler, spread_parameters
+from backend.ignition_demo.server import DemoStore, SpreadUnavailable, make_handler, spread_parameters
 
 
 class PolicyTests(unittest.TestCase):
@@ -199,7 +199,7 @@ class HttpTests(unittest.TestCase):
                 raise SpreadUnavailable("weather service unreachable")
             return {"spread": True, "start": {"local_date": day, "hours": hours}, "reached_cells": [{"x": 0, "y": 0, "minutes": 0.0}]}
 
-        with mock.patch("scripts.ignition_demo.server.run_spread_bridge", bridge):
+        with mock.patch("backend.ignition_demo.server.run_spread_bridge", bridge):
             with self.get("/api/spread?date=2019-05-01&grid_id=cell&start_hour=9&hours=48") as response:
                 result = json.load(response)
             self.assertEqual(calls[-1], (-80.0, 50.0, "2019-05-01", 9, 48))
@@ -217,6 +217,17 @@ class HttpTests(unittest.TestCase):
             page = response.read()
             self.assertIn(b"Ontario Ignition Atlas", page)
             self.assertIn(b'href="/architecture"', page)
+            self.assertIn(b'href="/spread-viewer"', page)
+        for path, content_type, marker in (
+            ("/app.js", "text/javascript", b"spread-playback.mjs"),
+            ("/spread-playback.mjs", "text/javascript", b"export function spreadAreaAt"),
+            ("/style.css", "text/css", b".masthead"),
+            ("/spread-viewer", "text/html", b"window.SPREAD_VIEWER_DATA ="),
+        ):
+            with self.subTest(path=path), self.get(path) as response:
+                self.assertEqual(response.status, 200)
+                self.assertIn(content_type, response.headers["Content-Type"])
+                self.assertIn(marker, response.read())
         with self.get("/architecture") as response:
             self.assertEqual(response.status, 200)
             self.assertIn("text/html", response.headers["Content-Type"])

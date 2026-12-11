@@ -26,7 +26,7 @@ HAS_TABLE = C.CELL_TABLE.exists() and C.CELL_TABLE_STEPS.exists()
 HAS_MODELS = HAS_TABLE and all((C.MODEL_DIR / f"{name}.joblib").exists() for name in C.MODELS) and (C.MODEL_DIR / "cnn.predictions.parquet").exists()
 HAS_SCORES = C.HOLDOUT_STEP_SCORES.exists()
 HAS_WINDOWS = (PROJECT_ROOT / "data/raw/fuel_terrain/windows").exists() and (PROJECT_ROOT / "data/interim/spread_fire_perimeters.geojson").exists()
-VIEWER_DATA = PROJECT_ROOT / "viewer/spread_viewer_data.js"
+VIEWER_DATA = PROJECT_ROOT.parent / "frontend/spread_viewer/spread_viewer_data.js"
 
 
 def steps() -> pd.DataFrame:

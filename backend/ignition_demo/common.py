@@ -9,7 +9,7 @@ from scripts.ignition_modeling.contract import ROOT, FEATURE_NAMES
 
 OUTPUT = ROOT / "artifacts/ignition_modeling/retained_coordinate_hgb"
 CACHE = ROOT / "data/interim/ignition_modeling_cache"
-WEB = ROOT / "ignition_demo/web"
+WEB = ROOT / "frontend/atlas"
 
 
 def read_json(path):

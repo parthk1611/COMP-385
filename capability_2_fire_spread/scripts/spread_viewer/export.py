@@ -1,6 +1,6 @@
 """Export the viewer: the best learned model (the CNN) beside the FBP simulator, on test fires.
 
-Writes `viewer/fire_spread_viewer.html`: the page in `viewer/viewer_template.html`
+Writes `frontend/spread_viewer/fire_spread_viewer.html` from its adjacent template
 with the data written into it, so the one file opens anywhere.  Only holdout
 fires (2021-2024) are shown, because the CNN was trained on the others.  For
 each scored step of a fire it keeps the area burned so far, the cells each model
@@ -40,9 +40,10 @@ from scripts.spread_modeling.simulator import CELL_375_M, FireCase, Settings
 from . import basemap
 
 
-OUTPUT = PROJECT_ROOT / "viewer/spread_viewer_data.js"
-TEMPLATE = PROJECT_ROOT / "viewer/viewer_template.html"
-PAGE = PROJECT_ROOT / "viewer/fire_spread_viewer.html"
+VIEWER = PROJECT_ROOT.parent / "frontend/spread_viewer"
+OUTPUT = VIEWER / "spread_viewer_data.js"
+TEMPLATE = VIEWER / "viewer_template.html"
+PAGE = VIEWER / "fire_spread_viewer.html"
 DATA_TAG = '<script src="spread_viewer_data.js"></script>'
 # the learned model shown, by its key in the page: the CNN, which does not take the simulator's output as an input
 SHOWN = {"cnn": "cnn"}

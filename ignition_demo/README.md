@@ -25,6 +25,9 @@ The header's **Architecture** link opens the full interactive Archify diagram
 at `/architecture` in a new tab. The same self-contained page is committed at
 `docs/ignition_demo/architecture.html` and can be opened directly without
 starting the prediction server.
+The **Spread replay** link opens the historical viewer at `/spread-viewer`.
+You can also open [the self-contained viewer file](../frontend/spread_viewer/fire_spread_viewer.html)
+without the Python service.
 
 ## Setup on another Windows machine
 
@@ -33,14 +36,17 @@ isolated environment keeps this project's dependencies separate.
 
 ```powershell
 py -3.12 -m venv .venv-demo
-.venv-demo\Scripts\python.exe -m pip install -r ignition_demo/requirements.txt
+.\.venv-demo\Scripts\python.exe -m pip install -r backend/requirements.txt
+# Optional for ignition-only use. Required for live FBP spread.
+.\.venv-demo\Scripts\python.exe -m pip install pyproj==3.8.0 rasterio==1.5.2
 ```
 
 If using `uv`:
 
 ```powershell
 uv venv --python 3.12 .venv-demo
-uv pip install --python .venv-demo/Scripts/python.exe -r ignition_demo/requirements.txt
+uv pip install --python .venv-demo/Scripts/python.exe -r backend/requirements.txt
+uv pip install --python .venv-demo/Scripts/python.exe pyproj==3.8.0 rasterio==1.5.2
 ```
 
 Large generated artifacts are intentionally ignored by Git. Transfer the
@@ -61,7 +67,7 @@ Once the current panel exists, reconstruction delegates to the same cache
 builder and retained main trainer:
 
 ```powershell
-.venv-demo\Scripts\python.exe -m scripts.ignition_demo.reconstruct
+.\.venv-demo\Scripts\python.exe -m backend.ignition_demo.reconstruct
 ```
 
 It fits the 80-iteration coordinate HGB on 2010–2016 only. It does not run the
@@ -86,11 +92,13 @@ numeric values are JSON `null`. Scores are fractions between 0 and 1.
 | GET endpoint | Response |
 | --- | --- |
 | `/architecture` | Full interactive architecture of both AI capabilities |
+| `/spread-viewer` | Standalone historical replay with embedded incident data |
 | `/api/metadata` | Date range, 80-iteration model provenance, ordered 39 features, illustrative cutoffs and limitations |
 | `/api/grid` | EPSG:3978 cell origins, geographic centroids and the frozen 10 km grid footprint (not an official boundary) |
 | `/api/predictions?date=2019-07-01` | Scores, recorded labels, weather quality and all eight daily confusion tables |
 | `/api/cell?date=2019-07-01&grid_id=...` | Score and exact ordered 39 inputs for a cell |
 | `/api/download?date=2019-07-01` | Full-precision CSV containing all 9,673 cells |
+| `/api/spread?date=2019-07-01&grid_id=...` | FBP results for a what-if fire, or a 502 JSON error if the simulator is unavailable |
 
 Prediction arrays align with the cell order returned by `/api/grid`. The
 service explicitly reorders the cache's daily rows by grid index. Missing or
@@ -100,14 +108,29 @@ return 404. Missing startup artifacts produce a recovery instruction.
 ## Checks
 
 ```powershell
-.venv-demo\Scripts\python.exe -m unittest discover -s tests -v
-node --check ignition_demo/web/app.js
+.\.venv-demo\Scripts\python.exe -m unittest discover -s tests -v
+node --test frontend/tests/spread-playback.test.mjs
 ```
 
 Real-artifact checks run when the main retained export exists. Otherwise,
 isolated joblib/cache fixtures exercise the model-selection, HTTP and integrity
 contracts without downloaded data. Demo cutoffs are illustrative, not the
 previous model's validated policy; daily observed counts are descriptive.
+
+Run the browser integration checks with Node.js 20 or later. Keep the Atlas
+running on its default port in a separate terminal. From the repository root:
+
+```powershell
+New-Item -ItemType Directory -Force output/playwright
+npx --yes --package @playwright/cli playwright-cli install-browser chromium
+npx --yes --package @playwright/cli playwright-cli -s=atlas open http://127.0.0.1:8766/
+npx --yes --package @playwright/cli playwright-cli -s=atlas run-code --filename frontend/tests/verify_browser.js
+npx --yes --package @playwright/cli playwright-cli -s=atlas close
+```
+
+The browser check verifies the model metadata, grid and scores, the selected
+cell, CSV row alignment, replay controls, and the live FBP response. A live FBP
+request can take several minutes when it needs to download its inputs.
 
 ## Learning materials
 
