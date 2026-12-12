@@ -63,7 +63,8 @@ modeled moisture when CWFIS is unavailable. The result shows the source and date
 
 Select a date and a cell, then choose **Simulate six-hour spread** in the Cell
 Inspector. **Simulate top three** runs the three highest-scored cells for that
-date. Use **Play** or the slider on the map to watch the purple-to-blue
+date. If a scenario cannot run, its cell stays in the results list with the
+reason. Use **Play** or the slider on the map to watch the purple-to-blue
 arrival times. Today's scenarios start near the current time. Later scenarios
 start at noon Eastern time. The outlook and spread results are research estimates.
 
